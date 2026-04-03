@@ -1,0 +1,48 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+venv312/
+env/
+ENV/
+
+# Editor and IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# OS and local files
+.DS_Store
+Thumbs.db
+*.log
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build and packaging
+build/
+dist/
+*.egg-info/
+
+# Runtime and generated project artifacts
+endoscope/backend/sensor_log.csv
+endoscope/backend/__pycache__/
+endoscope/backend/inference_test.png
+
+# Large model artifact (keep locally, do not commit)
+endoscope/backend/polyp_model.keras
+
+# Local environment variables
+.env

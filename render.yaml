@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: smart-endoscope-simulation
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --chdir endoscope/backend
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000

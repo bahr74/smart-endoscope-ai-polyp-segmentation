@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>EndoSim Pro v2 — Smart Endoscope System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   CSS VARIABLES & BASE
+═══════════════════════════════════════════ */
+:root {
+  --bg0:    #020810;
+  --bg1:    #050e1a;
+  --bg2:    #080f1e;
+  --bg3:    #0b1628;
+  --border: #0e2240;
+  --borderglow: #1a4070;
+
+  --cyan:   #00d4ff;
+  --cyan2:  #0099cc;
+  --green:  #00ff99;
+  --green2: #00aa66;
+  --amber:  #ffbb00;
+  --amber2: #cc8800;
+  --red:    #ff2244;
+  --red2:   #aa1133;
+  --purple: #aa55ff;
+  --blue:   #4488ff;
+
+  --t1: #ddeeff;
+  --t2: #6699bb;
+  --t3: #334455;
+
+  --mono: 'Share Tech Mono', monospace;
+  --sans: 'Rajdhani', sans-serif;
+
+  --r: 8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+body {
+  min-height: 100%; background: var(--bg0); color: var(--t1);
+  font-family: var(--sans); font-size: 14px; overflow-x: hidden;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(0,100,200,0.15) 0%, transparent 70%),
+    repeating-linear-gradient(0deg, transparent, transparent 47px, rgba(0,80,160,0.03) 48px),
+    repeating-linear-gradient(90deg, transparent, transparent 47px, rgba(0,80,160,0.03) 48px);
+}
+
+/* ═══════════════════════════════════════════
+   SCROLLBAR
+═══════════════════════════════════════════ */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg0); }
+::-webkit-scrollbar-thumb { background: var(--borderglow); border-radius: 2px; }
+
+/* ═══════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════ */
+@keyframes pulse   { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+@keyframes blink   { 0%,100%{opacity:1} 50%{opacity:.2} }
+@keyframes slideIn { from{opacity:0;transform:translateY(-6px)} }
+@keyframes glow    { 0%,100%{box-shadow:0 0 8px currentColor} 50%{box-shadow:0 0 20px currentColor,0 0 40px currentColor} }
+@keyframes scanline {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+@keyframes critFlash { to { background:rgba(255,20,60,.2); } }
+@keyframes rotateZ { to { transform: rotateZ(360deg); } }
+@keyframes breathe { 0%,100%{transform:scale(1)} 50%{transform:scale(1.03)} }
+
+/* ═══════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════ */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 22px; border-bottom: 1px solid var(--border);
+  background: rgba(2,8,16,.96); backdrop-filter: blur(16px);
+  position: sticky; top: 0; z-index: 200;
+  gap: 16px;
+}
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #003366, #006699);
+  border: 1px solid var(--cyan2); font-size: 20px;
+  box-shadow: 0 0 16px rgba(0,180,255,.3);
+}
+.logo-name { font-weight: 700; font-size: 19px; letter-spacing: 2px; color: var(--cyan); }
+.logo-sub  { font-family: var(--mono); font-size: 9px; color: var(--t3); letter-spacing: 3px; }
+.hdr-center { display: flex; gap: 8px; flex: 1; justify-content: center; }
+.mode-pill {
+  padding: 5px 14px; border-radius: 20px; font-family: var(--mono);
+  font-size: 11px; letter-spacing: 1px; border: 1px solid var(--border);
+  cursor: pointer; transition: all .2s; color: var(--t2); background: var(--bg2);
+}
+.mode-pill:hover { border-color: var(--cyan2); color: var(--t1); }
+.mode-pill.active-diag  { border-color: var(--cyan);   color: var(--cyan);   background: rgba(0,212,255,.08); }
+.mode-pill.active-ther  { border-color: var(--amber);  color: var(--amber);  background: rgba(255,187,0,.08); }
+.mode-pill.active-emer  { border-color: var(--red);    color: var(--red);    background: rgba(255,34,68,.10); animation: breathe 1s infinite; }
+.hdr-right { display: flex; align-items: center; gap: 12px; }
+.clock   { font-family: var(--mono); font-size: 14px; color: var(--cyan); min-width: 80px; }
+.conn-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 20px;
+  border: 1px solid var(--green2); background: rgba(0,255,153,.05);
+  font-family: var(--mono); font-size: 10px; color: var(--green); white-space: nowrap;
+}
+.conn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.4s infinite; }
+.notif-btn {
+  background: var(--bg2); border: 1px solid var(--border);
+  color: var(--t2); border-radius: 6px; padding: 5px 10px;
+  font-family: var(--mono); font-size: 10px; cursor: pointer; transition: all .2s;
+}
+.notif-btn:hover { border-color: var(--amber); color: var(--amber); }
+.notif-btn.granted { border-color: var(--green2); color: var(--green); }
+
+/* ═══════════════════════════════════════════
+   CRITICAL OVERLAY
+═══════════════════════════════════════════ */
+#crit-overlay {
+  display: none; position: fixed; inset: 0; z-index: 300;
+  pointer-events: none; background: transparent;
+  animation: critFlash .5s ease-in-out infinite alternate;
+}
+#crit-overlay.on { display: block; }
+#crit-overlay::after {
+  content: '⚠ CRITICAL CONDITION ⚠';
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+  font-family: var(--mono); font-size: 14px; letter-spacing: 4px;
+  color: var(--red); background: rgba(2,8,16,.9);
+  padding: 8px 24px; border: 1px solid var(--red);
+  border-radius: 4px; animation: blink .6s infinite;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════ */
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr 1fr 240px;
+  grid-template-rows: auto auto auto auto;
+  gap: 12px; padding: 12px 16px;
+}
+
+/* ═══════════════════════════════════════════
+   PANEL BASE
+═══════════════════════════════════════════ */
+.panel {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 14px; position: relative; overflow: hidden;
+}
+.panel::before {
+  content: ''; position: absolute; top: 0; left: 15%; right: 15%;
+  height: 1px; background: linear-gradient(90deg, transparent, var(--cyan2), transparent);
+  opacity: .4;
+}
+.ptitle {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 2.5px;
+  color: var(--t3); text-transform: uppercase; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.ptitle .hl { color: var(--cyan2); }
+.ptitle .ml { margin-left: auto; }
+
+/* ═══════════════════════════════════════════
+   SENSOR CARDS ROW
+═══════════════════════════════════════════ */
+.sensor-row {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+}
+.scard {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 16px 18px;
+  position: relative; overflow: hidden; transition: border-color .3s;
+}
+.scard.alerted { border-color: var(--red) !important; box-shadow: 0 0 18px rgba(255,34,68,.2); }
+.scard::after {
+  content: ''; position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px; background: var(--acc, var(--cyan));
+}
+.sc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sc-lbl { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--t3); }
+.sc-st  { font-family: var(--mono); font-size: 9px; letter-spacing: 1px; color: var(--green); }
+.sc-st.bad { color: var(--red); animation: blink .8s infinite; }
+.sc-val { font-family: var(--mono); font-size: 38px; font-weight: 700; line-height: 1; color: var(--acc, var(--cyan)); }
+.sc-val span { font-size: 14px; color: var(--t2); font-weight: 400; margin-left: 3px; }
+.sc-bar-bg { height: 3px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.sc-bar    { height: 100%; width: 0; border-radius: 2px; background: var(--acc, var(--cyan)); transition: width .7s ease; box-shadow: 0 0 6px var(--acc, var(--cyan)); }
+.sc-foot   { font-family: var(--mono); font-size: 9px; color: var(--t3); margin-top: 6px; display: flex; justify-content: space-between; }
+
+/* ═══════════════════════════════════════════
+   LEFT COLUMN
+═══════════════════════════════════════════ */
+.col-left { grid-column: 1; display: flex; flex-direction: column; gap: 12px; }
+
+/* LED Control */
+.led-num { font-family: var(--mono); color: var(--amber); }
+.led-big { font-size: 44px; font-weight: 700; line-height: 1; }
+.led-unit { font-size: 15px; color: var(--t2); }
+.led-slider {
+  width: 100%; margin-top: 12px; -webkit-appearance: none;
+  height: 4px; border-radius: 2px; outline: none; cursor: pointer;
+  background: linear-gradient(90deg, var(--amber) var(--p,60%), var(--border) var(--p,60%));
+}
+.led-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); cursor: pointer;
+}
+.led-fb { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--mono); font-size: 10px; }
+.led-fb .k { color: var(--t3); }
+.led-fb .v { color: var(--green); }
+.led-bulb-wrap { display: flex; justify-content: center; margin-top: 12px; }
+.led-bulb {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ffe988, #ffaa00 60%, #cc7700);
+  box-shadow: 0 0 20px rgba(255,170,0,.6), 0 0 50px rgba(255,170,0,.2);
+  transition: all .5s;
+}
+
+/* Blockage */
+.blk-row { display: flex; align-items: center; justify-content: space-between; }
+.blk-label { font-family: var(--mono); font-size: 10px; color: var(--t2); }
+.toggle { position:relative; width:44px; height:22px; background:var(--border); border-radius:11px; cursor:pointer; transition:background .3s; }
+.toggle.on { background: var(--red); }
+.toggle::after { content:''; position:absolute; width:16px; height:16px; background:#fff; border-radius:50%; top:3px; left:3px; transition:left .2s; }
+.toggle.on::after { left:25px; }
+
+/* Hardware indicators */
+.indic-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-top: 4px; }
+.indic-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.indic-dot  { width: 20px; height: 20px; border-radius: 50%; background: var(--border); border: 1px solid var(--t3); transition: all .3s; }
+.indic-dot.on-r { background: var(--red);    box-shadow: 0 0 14px var(--red);    border-color: var(--red);    animation: glow 1.2s infinite; }
+.indic-dot.on-y { background: var(--amber);  box-shadow: 0 0 14px var(--amber);  border-color: var(--amber);  animation: glow 1.2s infinite; }
+.indic-dot.on-g { background: var(--green);  box-shadow: 0 0 14px var(--green);  border-color: var(--green); }
+.indic-dot.on-b { background: var(--cyan);   box-shadow: 0 0 14px var(--cyan);   border-color: var(--cyan); }
+.indic-lbl { font-family: var(--mono); font-size: 8px; color: var(--t3); letter-spacing: 1px; }
+.buzzer-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.buzzer-icon { font-size: 22px; transition: all .3s; }
+.buzzer-icon.active { animation: blink .4s infinite; filter: drop-shadow(0 0 8px var(--red)); }
+.buzzer-text { font-family: var(--mono); font-size: 11px; color: var(--t2); }
+.buzzer-text.active { color: var(--red); }
+
+/* ═══════════════════════════════════════════
+   CENTER COLUMNS (col 2 + 3)
+═══════════════════════════════════════════ */
+.col-c1 { grid-column: 2; display: flex; flex-direction: column; gap: 12px; }
+.col-c2 { grid-column: 3; display: flex; flex-direction: column; gap: 12px; }
+
+/* Chart container */
+.chart-wrap { position: relative; height: 190px; }
+.chart-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.ctab {
+  font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+  padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--t3); transition: all .2s;
+}
+.ctab.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,212,255,.06); }
+
+/* Camera */
+.cam-box {
+  position: relative; background: #000; border-radius: 6px;
+  overflow: hidden; height: 200px; border: 1px solid var(--borderglow);
+}
+.cam-box video, .cam-box canvas { width:100%; height:100%; object-fit:cover; display:block; }
+.cam-corner {
+  position: absolute; pointer-events: none;
+  width: 16px; height: 16px; border-color: var(--cyan); border-style: solid;
+}
+.cam-corner.tl { top:8px;    left:8px;    border-width:2px 0 0 2px; }
+.cam-corner.tr { top:8px;    right:8px;   border-width:2px 2px 0 0; }
+.cam-corner.bl { bottom:8px; left:8px;    border-width:0 0 2px 2px; }
+.cam-corner.br { bottom:8px; right:8px;   border-width:0 2px 2px 0; }
+.cam-rec { position:absolute; top:8px; right:10px; display:flex; align-items:center; gap:5px; font-family:var(--mono); font-size:9px; color:var(--red); }
+.rec-dot { width:7px; height:7px; border-radius:50%; background:var(--red); animation:pulse 1s infinite; }
+.cam-hud { position:absolute; bottom:8px; left:8px; font-family:var(--mono); font-size:9px; color:rgba(0,212,255,.7); }
+.cam-no { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--t3); font-family:var(--mono); font-size:10px; text-align:center; padding:16px; }
+
+/* IMU 3D */
+.imu-canvas-wrap { display: flex; justify-content: center; }
+.imu-values { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 10px; }
+.imu-val { text-align: center; }
+.imu-val .k { font-family:var(--mono); font-size:9px; color:var(--t3); letter-spacing:1px; display:block; }
+.imu-val .v { font-family:var(--mono); font-size:14px; color:var(--cyan); display:block; }
+
+/* ═══════════════════════════════════════════
+   RIGHT COLUMN
+═══════════════════════════════════════════ */
+.col-right { grid-column: 4; display: flex; flex-direction: column; gap: 12px; }
+
+/* Alerts */
+.alert-list { display: flex; flex-direction: column; gap: 6px; min-height: 50px; }
+.aitem {
+  padding: 9px 11px; border-radius: 5px;
+  font-family: var(--mono); font-size: 10px; line-height: 1.5;
+  border-left: 3px solid; animation: slideIn .25s ease;
+}
+.aitem.warning  { background:rgba(255,187,0,.07);  border-color:var(--amber); color:var(--amber); }
+.aitem.danger   { background:rgba(255,34,68,.07);   border-color:var(--red);   color:var(--red); }
+.aitem.critical { background:rgba(255,34,68,.14);   border-color:var(--red);   color:var(--red); font-weight:700; animation: blink .6s infinite; }
+.aitem.info     { background:rgba(68,136,255,.07);  border-color:var(--blue);  color:var(--blue); }
+.aitem.ok       { background:rgba(0,255,153,.06);   border-color:var(--green); color:var(--green); }
+.aitem-type { font-weight:700; margin-bottom:2px; }
+.no-alert { font-family:var(--mono); font-size:10px; color:var(--t3); text-align:center; padding:18px 0; }
+
+/* AI Panel */
+.ai-section { margin-bottom: 10px; }
+.ai-label   { font-family:var(--mono); font-size:9px; color:var(--t3); letter-spacing:2px; margin-bottom:6px; }
+.trend-row  { display:flex; justify-content:space-between; align-items:center; padding:3px 0; }
+.trend-key  { font-family:var(--mono); font-size:10px; color:var(--t2); }
+.trend-val  { font-family:var(--mono); font-size:10px; }
+.trend-val.rising  { color:var(--red); }
+.trend-val.falling { color:var(--cyan); }
+.trend-val.stable  { color:var(--green); }
+.ai-pattern {
+  margin-top: 8px; padding: 8px 10px; border-radius: 5px;
+  font-family: var(--mono); font-size: 10px; line-height: 1.5;
+  border: 1px solid var(--border);
+}
+.ai-pattern.normal           { border-color:var(--green2);  color:var(--green);  background:rgba(0,255,153,.05); }
+.ai-pattern.warning_trend    { border-color:var(--amber2);  color:var(--amber);  background:rgba(255,187,0,.07); }
+.ai-pattern.deteriorating    { border-color:var(--amber);   color:var(--amber);  background:rgba(255,187,0,.09); }
+.ai-pattern.critical_imminent{ border-color:var(--red);     color:var(--red);    background:rgba(255,34,68,.10); animation:blink .8s infinite; }
+
+/* OLED panel */
+.oled-screen {
+  background: #001408; border: 2px solid #003322; border-radius: 6px;
+  padding: 10px 12px; font-family: var(--mono); font-size: 11px;
+  color: #00ff88; line-height: 2; letter-spacing: 1px;
+  box-shadow: inset 0 0 20px rgba(0,60,0,.5), 0 0 12px rgba(0,255,100,.1);
+}
+.oled-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oled-line.active { color: #44ffaa; }
+
+/* Stats table */
+.stat-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); }
+.stat-row:last-child { border-bottom:none; }
+.sk { font-family:var(--mono); font-size:10px; color:var(--t3); }
+.sv { font-family:var(--mono); font-size:11px; font-weight:600; color:var(--t1); }
+.sv.g { color:var(--green); } .sv.w { color:var(--amber); } .sv.r { color:var(--red); }
+
+/* ═══════════════════════════════════════════
+   FULL WIDTH ROWS
+═══════════════════════════════════════════ */
+.row-fw { grid-column: 1 / -1; }
+.hist-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.mini-chart-lbl { font-family:var(--mono); font-size:9px; color:var(--t3); margin-bottom:4px; }
+.mini-chart-wrap { height: 90px; position: relative; }
+
+/* Alarm log */
+.alog-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:6px; max-height:140px; overflow-y:auto; }
+.alog-item { background:var(--bg3); border:1px solid var(--border); border-radius:4px; padding:6px 9px; font-family:var(--mono); font-size:9px; color:var(--t2); }
+.alog-time { color:var(--amber); font-size:10px; }
+.alog-empty { font-family:var(--mono); font-size:10px; color:var(--t3); text-align:center; padding:20px; }
+
+/* Thresholds table */
+.thr-table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:10px; }
+.thr-table th { color:var(--t3); letter-spacing:1.5px; font-weight:400; padding:5px 8px; text-align:left; border-bottom:1px solid var(--border); }
+.thr-table td { padding:6px 8px; border-bottom:1px solid var(--border); }
+.thr-table tr:last-child td { border-bottom:none; }
+.thr-table .d { color:var(--cyan); } .thr-table .t { color:var(--amber); } .thr-table .e { color:var(--red); }
+
+/* ═══════════════════════════════════════════
+   AI POLYP DETECTION PANEL
+═══════════════════════════════════════════ */
+.ai-polyp-grid {
+  display: grid;
+  grid-template-columns: 190px 1fr 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.ai-polyp-ctrl { display: flex; flex-direction: column; gap: 10px; }
+.ai-file-label {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 22px 10px; border: 2px dashed var(--borderglow);
+  border-radius: 6px; cursor: pointer; transition: all .2s;
+  font-family: var(--mono); font-size: 10px; color: var(--t2);
+  text-align: center; line-height: 1.9; background: rgba(0,50,100,.06);
+  min-height: 90px;
+}
+.ai-file-label:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(0,212,255,.05); }
+.ai-file-label.has-file { border-color: var(--green2); color: var(--green); }
+#ai-file-input { display: none; }
+.ai-analyze-btn {
+  padding: 10px 0; border-radius: 6px; cursor: pointer;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 2px;
+  border: 1px solid var(--cyan2); color: var(--cyan);
+  background: rgba(0,212,255,.08); transition: all .2s; width: 100%;
+}
+.ai-analyze-btn:hover:not(:disabled) {
+  background: rgba(0,212,255,.16); border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0,212,255,.3);
+}
+.ai-analyze-btn:disabled { opacity: .4; cursor: not-allowed; }
+.ai-img-slot {
+  background: #010a14; border: 1px solid var(--border);
+  border-radius: 6px; overflow: hidden; min-height: 150px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ai-img-slot img { width: 100%; height: 100%; object-fit: contain; display: block; max-height: 190px; }
+.ai-slot-empty {
+  font-family: var(--mono); font-size: 9px; color: var(--t3);
+  text-align: center; padding: 20px; line-height: 1.8;
+}
+.ai-img-label {
+  font-family: var(--mono); font-size: 9px; color: var(--t3);
+  letter-spacing: 2px; margin-bottom: 6px;
+}
+.ai-result-bar {
+  margin-top: 14px; padding: 12px 18px; border-radius: 6px;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  background: var(--bg3); border: 1px solid var(--border);
+  font-family: var(--mono); font-size: 11px;
+}
+.ai-result-det { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+.ai-det-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.ai-conf-bar-bg {
+  flex: 1; height: 6px; background: var(--border); border-radius: 3px;
+  overflow: hidden; min-width: 80px;
+}
+.ai-conf-bar { height: 100%; border-radius: 3px; transition: width .6s ease; background: var(--cyan); }
+.ai-loading {
+  display: none; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 10px; color: var(--cyan);
+}
+.ai-spinner {
+  width: 14px; height: 14px; border: 2px solid var(--border);
+  border-top-color: var(--cyan); border-radius: 50%;
+  animation: rotateZ .7s linear infinite; flex-shrink: 0;
+}
+.ai-status-msg { font-family: var(--mono); font-size: 10px; color: var(--t3); }
+
+/* ── Severity badge ──────────────────────────────────────────────────────── */
+.sev-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px; font-family: var(--mono);
+  font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+  border: 1px solid; transition: all .3s;
+}
+.sev-none   { border-color: var(--t3);    color: var(--t3);   background: transparent; }
+.sev-low    { border-color: var(--green2); color: var(--green); background: rgba(0,255,153,.07); }
+.sev-medium { border-color: var(--amber2); color: var(--amber); background: rgba(255,187,0,.08); }
+.sev-high   { border-color: var(--red2);   color: var(--red);   background: rgba(255,34,68,.09); }
+.sev-dot    { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* ── Emergency banner ───────────────────────────────────────────────────── */
+@keyframes emergFlash { 0%,100%{opacity:1} 50%{opacity:.35} }
+@keyframes emergSlide { from{transform:translateY(-8px);opacity:0} to{transform:translateY(0);opacity:1} }
+.emergency-banner {
+  display: none; margin-bottom: 14px;
+  padding: 14px 20px; border-radius: 7px;
+  background: rgba(255,20,60,.13); border: 2px solid var(--red);
+  font-family: var(--mono); font-size: 13px; font-weight: 700;
+  color: var(--red); letter-spacing: 2px; text-align: center;
+  animation: emergSlide .3s ease;
+}
+.emergency-banner.on {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+}
+.emerg-icon { font-size: 20px; animation: emergFlash .6s infinite; }
+.emerg-text { animation: emergFlash .6s infinite; }
+
+/* ── Mute alarm button ───────────────────────────────────────────────────── */
+.mute-btn {
+  padding: 8px 0; border-radius: 6px; cursor: pointer; width: 100%;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px;
+  border: 1px solid var(--red2); color: var(--red);
+  background: rgba(255,34,68,.07); transition: all .2s;
+  display: none;
+}
+.mute-btn:hover { background: rgba(255,34,68,.16); border-color: var(--red); }
+.mute-btn.muted { border-color: var(--t3); color: var(--t3); background: transparent; }
+</style>
+</head>
+<body>
+
+<div id="crit-overlay"></div>
+
+<!-- ══════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔬</div>
+    <div>
+      <div class="logo-name">ENDOSIM PRO</div>
+      <div class="logo-sub">CAIRO UNIV · SBES161 · SMART ENDOSCOPE</div>
+    </div>
+  </div>
+  <div class="hdr-center">
+    <button class="mode-pill active-diag" id="mpill-diag" onclick="setMode('diagnostic')">DIAGNOSTIC</button>
+    <button class="mode-pill"             id="mpill-ther" onclick="setMode('therapeutic')">THERAPEUTIC</button>
+    <button class="mode-pill"             id="mpill-emer" onclick="setMode('emergency')">EMERGENCY</button>
+  </div>
+  <div class="hdr-right">
+    <button class="notif-btn" id="notif-btn" onclick="requestNotifPerm()">🔔 NOTIFICATIONS</button>
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="conn-pill"><div class="conn-dot"></div><span id="conn-lbl">CONNECTED</span></div>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════
+     MAIN LAYOUT
+══════════════════════════════════════════ -->
+<div class="layout">
+
+  <!-- ── SENSOR CARDS ROW ── -->
+  <div class="sensor-row">
+
+    <div class="scard" id="sc-temp" style="--acc:var(--red)">
+      <div class="sc-top">
+        <span class="sc-lbl">TEMPERATURE · LM35/DHT11</span>
+        <span class="sc-st" id="st-temp">NORMAL</span>
+      </div>
+      <div class="sc-val" id="v-temp">--<span>°C</span></div>
+      <div class="sc-bar-bg"><div class="sc-bar" id="b-temp"></div></div>
+      <div class="sc-foot"><span id="f-temp-thr">Threshold: 39.5 °C</span><span id="f-temp-r">Range 35–43</span></div>
+    </div>
+
+    <div class="scard" id="sc-pres" style="--acc:var(--cyan)">
+      <div class="sc-top">
+        <span class="sc-lbl">PRESSURE · BMP280</span>
+        <span class="sc-st" id="st-pres">NORMAL</span>
+      </div>
+      <div class="sc-val" id="v-pres">--<span>mmHg</span></div>
+      <div class="sc-bar-bg"><div class="sc-bar" id="b-pres"></div></div>
+      <div class="sc-foot"><span id="f-pres-thr">Threshold: 120 mmHg</span><span>Range 0–160</span></div>
+    </div>
+
+    <div class="scard" id="sc-flow" style="--acc:var(--green)">
+      <div class="sc-top">
+        <span class="sc-lbl">FLOW / AIRFLOW SENSOR</span>
+        <span class="sc-st" id="st-flow">NORMAL</span>
+      </div>
+      <div class="sc-val" id="v-flow">--<span>%</span></div>
+      <div class="sc-bar-bg"><div class="sc-bar" id="b-flow"></div></div>
+      <div class="sc-foot"><span id="f-flow-thr">Min: 30 %</span><span id="f-flow-blk">Blockage: OFF</span></div>
+    </div>
+
+    <div class="scard" id="sc-light" style="--acc:var(--amber)">
+      <div class="sc-top">
+        <span class="sc-lbl">LIGHT SENSOR · LDR/BH1750</span>
+        <span class="sc-st" id="st-light">FEEDBACK</span>
+      </div>
+      <div class="sc-val" id="v-light">--<span>%</span></div>
+      <div class="sc-bar-bg"><div class="sc-bar" id="b-light"></div></div>
+      <div class="sc-foot"><span id="f-light-sp">Setpoint: -- %</span><span id="f-led-act">LED: -- %</span></div>
+    </div>
+
+  </div>
+
+  <!-- ══ LEFT COLUMN ══ -->
+  <div class="col-left">
+
+    <!-- LED Closed-Loop -->
+    <div class="panel">
+      <div class="ptitle">💡 <span class="hl">ILLUMINATION · CLOSED LOOP</span></div>
+      <div class="led-num">
+        <span class="led-big" id="led-sp">60</span><span class="led-unit">% setpoint</span>
+      </div>
+      <input type="range" class="led-slider" id="led-range" min="0" max="100" value="60"
+             oninput="ledChanged(this.value)" style="--p:60%">
+      <div class="led-fb">
+        <span class="k">SENSOR READING</span>
+        <span class="v" id="led-light-fb">-- %</span>
+      </div>
+      <div class="led-fb">
+        <span class="k">PWM ACTUAL</span>
+        <span class="v" id="led-actual">-- %</span>
+      </div>
+      <div class="led-fb">
+        <span class="k">ERROR</span>
+        <span class="v" id="led-error">-- %</span>
+      </div>
+      <div class="led-bulb-wrap"><div class="led-bulb" id="led-bulb"></div></div>
+    </div>
+
+    <!-- Blockage Simulation -->
+    <div class="panel">
+      <div class="ptitle">🚧 <span class="hl">FLOW OBSTRUCTION SIM</span></div>
+      <div class="blk-row">
+        <span class="blk-label">SIMULATE BLOCKAGE</span>
+        <div class="toggle" id="blk-toggle" onclick="toggleBlockage()"></div>
+      </div>
+      <p style="font-family:var(--mono);font-size:9px;color:var(--t3);margin-top:8px;line-height:1.7">
+        Simulates a physical blockage in the endoscope channel. Triggers FLOW_BLOCKAGE alarm and tests the safety system response.
+      </p>
+      <div style="margin-top:10px;font-family:var(--mono);font-size:10px;color:var(--t2)">
+        STATUS: <span id="blk-status" style="color:var(--green)">CLEAR</span>
+      </div>
+    </div>
+
+    <!-- Hardware Indicators -->
+    <div class="panel">
+      <div class="ptitle">🔴 <span class="hl">HARDWARE INDICATORS</span></div>
+      <div class="buzzer-row">
+        <span class="buzzer-icon" id="buz-icon">🔔</span>
+        <div>
+          <div style="font-family:var(--mono);font-size:9px;color:var(--t3)">BUZZER STATUS</div>
+          <div class="buzzer-text" id="buz-text">STANDBY</div>
+        </div>
+      </div>
+      <div class="indic-grid" style="margin-top:12px">
+        <div class="indic-cell">
+          <div class="indic-dot" id="ind-temp"></div>
+          <div class="indic-lbl">TEMP</div>
+        </div>
+        <div class="indic-cell">
+          <div class="indic-dot" id="ind-pres"></div>
+          <div class="indic-lbl">PRESS</div>
+        </div>
+        <div class="indic-cell">
+          <div class="indic-dot" id="ind-flow"></div>
+          <div class="indic-lbl">FLOW</div>
+        </div>
+        <div class="indic-cell">
+          <div class="indic-dot on-g" id="ind-pwr"></div>
+          <div class="indic-lbl">POWER</div>
+        </div>
+        <div class="indic-cell">
+          <div class="indic-dot on-b" id="ind-led"></div>
+          <div class="indic-lbl">LED</div>
+        </div>
+        <div class="indic-cell">
+          <div class="indic-dot" id="ind-crit"></div>
+          <div class="indic-lbl">CRITICAL</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OLED Display -->
+    <div class="panel">
+      <div class="ptitle">📟 <span class="hl">LCD / OLED DISPLAY</span></div>
+      <div class="oled-screen" id="oled">
+        <div class="oled-line">ENDOSIM PRO v2.0</div>
+        <div class="oled-line">T:-- P:--</div>
+        <div class="oled-line">FLOW:-- L:--</div>
+        <div class="oled-line">LED:-- STATUS:--</div>
+        <div class="oled-line">IMU X:-- Y:--</div>
+        <div class="oled-line">CONNECTING...</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ CENTER-LEFT COLUMN ══ -->
+  <div class="col-c1">
+
+    <!-- Live Chart -->
+    <div class="panel" style="flex:1">
+      <div class="ptitle">📈 <span class="hl">REAL-TIME GRAPHS</span></div>
+      <div class="chart-tabs" id="ctabs">
+        <button class="ctab active" onclick="switchChart('all')">ALL</button>
+        <button class="ctab" onclick="switchChart('temp')">TEMP</button>
+        <button class="ctab" onclick="switchChart('pres')">PRESS</button>
+        <button class="ctab" onclick="switchChart('flow')">FLOW</button>
+        <button class="ctab" onclick="switchChart('light')">LIGHT</button>
+        <button class="ctab" onclick="switchChart('imu')">IMU</button>
+      </div>
+      <div class="chart-wrap"><canvas id="live-chart"></canvas></div>
+    </div>
+
+    <!-- IMU Tip Tracking -->
+    <div class="panel">
+      <div class="ptitle">🧭 <span class="hl">IMU · MPU6050 TIP TRACKING</span></div>
+      <div class="imu-canvas-wrap">
+        <canvas id="imu-canvas" width="160" height="120"></canvas>
+      </div>
+      <div class="imu-values">
+        <div class="imu-val"><span class="k">PITCH (X)</span><span class="v" id="imu-x">--°</span></div>
+        <div class="imu-val"><span class="k">ROLL  (Y)</span><span class="v" id="imu-y">--°</span></div>
+        <div class="imu-val"><span class="k">YAW   (Z)</span><span class="v" id="imu-z">--°</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ══ CENTER-RIGHT COLUMN ══ -->
+  <div class="col-c2">
+
+    <!-- Camera -->
+    <div class="panel">
+      <div class="ptitle">📷 <span class="hl">LIVE CAMERA · MJPEG STREAM</span></div>
+      <div class="cam-box">
+        <video id="cam-vid" autoplay playsinline muted></video>
+        <canvas id="cam-sim" style="display:none"></canvas>
+        <div id="cam-no" class="cam-no" style="display:none">
+          <div style="font-size:32px">🔭</div>
+          <div>No camera detected</div>
+          <div style="color:var(--cyan);margin-top:4px">Running simulated endoscope feed</div>
+        </div>
+        <div class="cam-corner tl"></div><div class="cam-corner tr"></div>
+        <div class="cam-corner bl"></div><div class="cam-corner br"></div>
+        <div class="cam-rec"><div class="rec-dot"></div>LIVE MJPEG</div>
+        <div class="cam-hud" id="cam-hud">MODE:-- | LED:--% | T:--°C</div>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="panel">
+      <div class="ptitle">⚠ <span class="hl">ALARM NOTIFICATIONS</span> <span class="ml" id="alarm-count" style="color:var(--red);font-size:10px"></span></div>
+      <div class="alert-list" id="alert-list">
+        <div class="no-alert">✓ All systems nominal. No active alerts.</div>
+      </div>
+    </div>
+
+    <!-- Auto Actions (Emergency) -->
+    <div class="panel" id="auto-actions-panel" style="display:none">
+      <div class="ptitle">⚡ <span class="hl">EMERGENCY AUTO-ACTIONS</span></div>
+      <div id="auto-actions-list" style="font-family:var(--mono);font-size:10px;color:var(--blue);line-height:1.9"></div>
+    </div>
+
+  </div>
+
+  <!-- ══ RIGHT COLUMN ══ -->
+  <div class="col-right">
+
+    <!-- AI Analysis -->
+    <div class="panel">
+      <div class="ptitle">🤖 <span class="hl">AI ANALYSIS</span></div>
+      <div class="ai-section">
+        <div class="ai-label">SENSOR TRENDS</div>
+        <div class="trend-row"><span class="trend-key">Temperature</span><span class="trend-val" id="ai-t-temp">--</span></div>
+        <div class="trend-row"><span class="trend-key">Pressure</span>   <span class="trend-val" id="ai-t-pres">--</span></div>
+        <div class="trend-row"><span class="trend-key">Flow</span>       <span class="trend-val" id="ai-t-flow">--</span></div>
+        <div class="trend-row"><span class="trend-key">Light</span>      <span class="trend-val" id="ai-t-light">--</span></div>
+      </div>
+      <div class="ai-section">
+        <div class="ai-label">PREDICTIVE ALERTS</div>
+        <div class="trend-row"><span class="trend-key">Temp breach</span><span class="trend-val" id="ai-p-temp" style="color:var(--t3)">--</span></div>
+        <div class="trend-row"><span class="trend-key">Pres breach</span><span class="trend-val" id="ai-p-pres" style="color:var(--t3)">--</span></div>
+        <div class="trend-row"><span class="trend-key">Flow breach</span><span class="trend-val" id="ai-p-flow" style="color:var(--t3)">--</span></div>
+      </div>
+      <div class="ai-pattern normal" id="ai-pattern">✓ Normal — All parameters stable</div>
+    </div>
+
+    <!-- Session Stats -->
+    <div class="panel">
+      <div class="ptitle">📊 <span class="hl">SESSION STATISTICS</span></div>
+      <div class="stat-row"><span class="sk">MODE</span>        <span class="sv" id="ss-mode">DIAGNOSTIC</span></div>
+      <div class="stat-row"><span class="sk">UPTIME</span>      <span class="sv g" id="ss-uptime">00:00</span></div>
+      <div class="stat-row"><span class="sk">READINGS</span>   <span class="sv" id="ss-reads">0</span></div>
+      <div class="stat-row"><span class="sk">ALARMS</span>     <span class="sv w" id="ss-alarms">0</span></div>
+      <div class="stat-row"><span class="sk">LED PWM</span>    <span class="sv" id="ss-led">--</span></div>
+      <div class="stat-row"><span class="sk">LAST TS</span>    <span class="sv" id="ss-ts" style="font-size:9px">--</span></div>
+    </div>
+
+    <!-- Mode Thresholds -->
+    <div class="panel">
+      <div class="ptitle">⚙ <span class="hl">MODE THRESHOLDS</span></div>
+      <table class="thr-table">
+        <thead><tr><th>MODE</th><th>TEMP</th><th>PRES</th><th>FLOW</th></tr></thead>
+        <tbody>
+          <tr><td class="d">DIAGNOSTIC</td> <td class="d">39.5°C</td><td class="d">120</td><td class="d">&gt;30%</td></tr>
+          <tr><td class="t">THERAPEUTIC</td><td class="t">38.5°C</td><td class="t">100</td><td class="t">&gt;40%</td></tr>
+          <tr><td class="e">EMERGENCY</td>  <td class="e">37.5°C</td><td class="e">90</td> <td class="e">&gt;50%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ══ HISTORY ROW ══ -->
+  <div class="panel row-fw">
+    <div class="ptitle">🗃 <span class="hl">HISTORICAL DATA</span> <span class="ml" style="color:var(--t3)">Last 60 seconds · Auto-logged to CSV</span></div>
+    <div class="hist-grid">
+      <div><div class="mini-chart-lbl">TEMPERATURE (°C)</div><div class="mini-chart-wrap"><canvas id="h-temp"></canvas></div></div>
+      <div><div class="mini-chart-lbl">PRESSURE (mmHg)</div><div class="mini-chart-wrap"><canvas id="h-pres"></canvas></div></div>
+      <div><div class="mini-chart-lbl">FLOW RATE (%)</div><div class="mini-chart-wrap"><canvas id="h-flow"></canvas></div></div>
+      <div><div class="mini-chart-lbl">LIGHT / LED (%)</div><div class="mini-chart-wrap"><canvas id="h-light"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ══ ALARM LOG ROW ══ -->
+  <div class="panel row-fw">
+    <div class="ptitle">📋 <span class="hl">ALARM EVENT LOG</span></div>
+    <div class="alog-grid" id="alog"></div>
+  </div>
+
+  <!-- ══ AI POLYP DETECTION ROW ══ -->
+  <div class="panel row-fw">
+    <div class="ptitle">
+      🧬 <span class="hl">POLYP AI DETECTION</span>
+      <span class="ml" style="color:var(--t3)">Upload endoscopy image · ResNet34 segmentation · Kvasir-SEG · Bounding Box · Emergency Alert</span>
+    </div>
+
+    <!-- Emergency banner (shown only when emergency=true) -->
+    <div class="emergency-banner" id="ai-emergency-banner">
+      <span class="emerg-icon">🚨</span>
+      <span class="emerg-text">⚠ EMERGENCY DETECTED — HIGH-CONFIDENCE POLYP — IMMEDIATE ATTENTION REQUIRED</span>
+      <span class="emerg-icon">🚨</span>
+    </div>
+
+    <div class="ai-polyp-grid">
+
+      <!-- Upload + control column -->
+      <div class="ai-polyp-ctrl">
+        <label class="ai-file-label" id="ai-file-label" for="ai-file-input">
+          <span style="font-size:20px">📁</span>
+          CLICK TO UPLOAD<br>ENDOSCOPY IMAGE
+        </label>
+        <input type="file" id="ai-file-input" accept="image/*">
+
+        <button class="ai-analyze-btn" id="ai-analyze-btn" onclick="runPolypAI()" disabled>
+          🔬 ANALYZE
+        </button>
+
+        <!-- Mute alarm button — shown only when alarm is active -->
+        <button class="mute-btn" id="ai-mute-btn" onclick="toggleMuteAlarm()">
+          🔇 MUTE ALARM
+        </button>
+
+        <div class="ai-loading" id="ai-loading">
+          <div class="ai-spinner"></div><span>RUNNING INFERENCE...</span>
+        </div>
+        <div class="ai-status-msg" id="ai-status-msg">No image selected.</div>
+      </div>
+
+      <!-- Original image preview -->
+      <div>
+        <div class="ai-img-label">ORIGINAL IMAGE</div>
+        <div class="ai-img-slot" id="ai-orig-slot">
+          <div class="ai-slot-empty">Upload an image<br>to preview here</div>
+        </div>
+      </div>
+
+      <!-- Segmentation overlay + bounding box (drawn by backend) -->
+      <div>
+        <div class="ai-img-label">OVERLAY + BOUNDING BOX</div>
+        <div class="ai-img-slot" id="ai-overlay-slot">
+          <div class="ai-slot-empty">Overlay + bbox<br>will appear here</div>
+        </div>
+      </div>
+
+      <!-- Binary mask -->
+      <div>
+        <div class="ai-img-label">BINARY MASK</div>
+        <div class="ai-img-slot" id="ai-mask-slot">
+          <div class="ai-slot-empty">Segmentation mask<br>will appear here</div>
+        </div>
+      </div>
+
+    </div><!-- end ai-polyp-grid -->
+
+    <!-- Result bar (hidden until prediction) -->
+    <div class="ai-result-bar" id="ai-result-bar" style="display:none">
+
+      <!-- Detection label -->
+      <div class="ai-result-det">
+        <div class="ai-det-dot" id="ai-det-dot" style="background:var(--t3)"></div>
+        <span id="ai-det-label" style="color:var(--t2)">--</span>
+      </div>
+
+      <!-- Severity badge -->
+      <div class="sev-badge sev-none" id="ai-sev-badge">
+        <span class="sev-dot"></span>
+        <span id="ai-sev-text">--</span>
+      </div>
+
+      <!-- Confidence bar -->
+      <div style="color:var(--t3);font-size:10px">CONFIDENCE</div>
+      <div class="ai-conf-bar-bg">
+        <div class="ai-conf-bar" id="ai-conf-bar" style="width:0%"></div>
+      </div>
+      <div id="ai-conf-pct" style="color:var(--cyan);font-weight:700;min-width:52px;font-size:13px">0.00%</div>
+
+      <!-- Bbox coordinates (shown if polyp detected) -->
+      <div id="ai-bbox-info" style="font-family:var(--mono);font-size:9px;color:var(--t3)"></div>
+
+      <!-- Result message -->
+      <div id="ai-result-msg" style="color:var(--t2);font-size:9px;flex:1"></div>
+    </div>
+
+  </div><!-- end AI polyp panel -->
+
+</div><!-- end .layout -->
+
+<!-- ══════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════ -->
+<script>
+const API = window.ENDOSIM_API_BASE || window.location.origin;
+
+// ── State ──
+let reads = 0, alarms = 0, start = Date.now(), blockageOn = false, notifGranted = false;
+let lastData = null, lastAlarmKey = '';
+let ledSP = 60;
+
+// ── Chart.js Defaults ──
+Chart.defaults.color          = '#334455';
+Chart.defaults.borderColor    = '#0e2240';
+Chart.defaults.font.family    = "'Share Tech Mono', monospace";
+Chart.defaults.font.size      = 9;
+
+const C = { temp:'#ff2244', pres:'#00d4ff', flow:'#00ff99', light:'#ffbb00', imux:'#aa55ff', imuy:'#4488ff', imuz:'#00ddaa' };
+
+// ── Live multi-axis chart ──
+const liveCtx = document.getElementById('live-chart').getContext('2d');
+const liveChart = new Chart(liveCtx, {
+  type: 'line',
+  data: { labels: [], datasets: [
+    { label:'Temp °C',    data:[], borderColor:C.temp,  backgroundColor:C.temp+'12',  borderWidth:1.8, pointRadius:0, tension:.4, fill:false, yAxisID:'ya' },
+    { label:'Pres mmHg',  data:[], borderColor:C.pres,  backgroundColor:C.pres+'12',  borderWidth:1.8, pointRadius:0, tension:.4, fill:false, yAxisID:'yb' },
+    { label:'Flow %',     data:[], borderColor:C.flow,  backgroundColor:C.flow+'12',  borderWidth:1.8, pointRadius:0, tension:.4, fill:false, yAxisID:'yc' },
+    { label:'Light %',    data:[], borderColor:C.light, backgroundColor:C.light+'12', borderWidth:1.8, pointRadius:0, tension:.4, fill:false, yAxisID:'yc' },
+    { label:'IMU X°',     data:[], borderColor:C.imux,  backgroundColor:C.imux+'12',  borderWidth:1.5, pointRadius:0, tension:.4, fill:false, yAxisID:'yd', hidden:true },
+    { label:'IMU Y°',     data:[], borderColor:C.imuy,  backgroundColor:C.imuy+'12',  borderWidth:1.5, pointRadius:0, tension:.4, fill:false, yAxisID:'yd', hidden:true },
+    { label:'IMU Z°',     data:[], borderColor:C.imuz,  backgroundColor:C.imuz+'12',  borderWidth:1.5, pointRadius:0, tension:.4, fill:false, yAxisID:'yd', hidden:true },
+  ]},
+  options: {
+    responsive:true, maintainAspectRatio:false, animation:false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ display:true, labels:{ boxWidth:10, font:{size:9} } } },
+    scales:{
+      x:  { display:true, grid:{color:'#0e2240'}, ticks:{maxTicksLimit:8, maxRotation:0} },
+      ya: { position:'left',  min:34, max:43,  grid:{color:'#0e224030'}, ticks:{maxTicksLimit:5} },
+      yb: { position:'right', min:0,  max:180, grid:{display:false},     ticks:{maxTicksLimit:5} },
+      yc: { display:false,    min:0,  max:110 },
+      yd: { display:false,    min:-25, max:25 },
+    }
+  }
+});
+
+// ── Mini history charts ──
+function miniChart(id, color, yMin, yMax) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels:[], datasets:[{ data:[], borderColor:color, backgroundColor:color+'18', borderWidth:1.5, pointRadius:0, tension:.4, fill:true }] },
+    options: {
+      responsive:true, maintainAspectRatio:false, animation:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ display:false },
+        y:{ min:yMin, max:yMax, grid:{color:'#0e2240'}, ticks:{maxTicksLimit:3} }
+      }
+    }
+  });
+}
+const hT = miniChart('h-temp', C.temp,  34, 43);
+const hP = miniChart('h-pres', C.pres,  50, 180);
+const hF = miniChart('h-flow', C.flow,  0,  105);
+const hL = miniChart('h-light',C.light, 0,  105);
+
+const MAX_PTS = 60;
+
+function pushAll(ts, d) {
+  const lbl = ts.slice(11,19);
+  // live chart
+  liveChart.data.labels.push(lbl);
+  liveChart.data.datasets[0].data.push(d.temperature);
+  liveChart.data.datasets[1].data.push(d.pressure);
+  liveChart.data.datasets[2].data.push(d.flow);
+  liveChart.data.datasets[3].data.push(d.light);
+  liveChart.data.datasets[4].data.push(d.imu?.x ?? 0);
+  liveChart.data.datasets[5].data.push(d.imu?.y ?? 0);
+  liveChart.data.datasets[6].data.push(d.imu?.z ?? 0);
+  if (liveChart.data.labels.length > MAX_PTS) {
+    liveChart.data.labels.shift();
+    liveChart.data.datasets.forEach(ds => ds.data.shift());
+  }
+  liveChart.update('none');
+
+  // mini charts
+  [hT, hP, hF, hL].forEach((ch, i) => {
+    const v = [d.temperature, d.pressure, d.flow, d.light][i];
+    ch.data.labels.push(lbl);
+    ch.data.datasets[0].data.push(v);
+    if (ch.data.labels.length > MAX_PTS) { ch.data.labels.shift(); ch.data.datasets[0].data.shift(); }
+    ch.update('none');
+  });
+}
+
+function switchChart(type) {
+  document.querySelectorAll('.ctab').forEach((b,i) => {
+    const names = ['all','temp','pres','flow','light','imu'];
+    b.classList.toggle('active', names[i] === type);
+  });
+  const show = (all,t,p,f,l,ix,iy,iz) => {
+    [all,t,p,f,l,ix,iy,iz].forEach((h,i)=> liveChart.data.datasets[i].hidden = h);
+    liveChart.update();
+  };
+  const m = {
+    all:   [false,false,false,false,false,true,true,true],
+    temp:  [false,true, true, true, true, true,true,true],
+    pres:  [true, false,true, true, true, true,true,true],
+    flow:  [true, true, false,true, true, true,true,true],
+    light: [true, true, true, false,true, true,true,true],
+    imu:   [true, true, true, true, false,false,false,false],
+  }[type] || [false,false,false,false,false,true,true,true];
+  m.forEach((h,i) => liveChart.data.datasets[i].hidden = h);
+  liveChart.update();
+}
+
+// ── IMU 3D Canvas ──
+const imuCanvas = document.getElementById('imu-canvas');
+const imuCtx    = imuCanvas.getContext('2d');
+let imuState    = { x:0, y:0, z:0 };
+
+function drawIMU(x, y, z) {
+  const w = imuCanvas.width, h = imuCanvas.height;
+  const cx = w/2, cy = h/2;
+  imuCtx.clearRect(0,0,w,h);
+
+  // background
+  imuCtx.fillStyle = 'rgba(0,10,25,.8)';
+  imuCtx.fillRect(0,0,w,h);
+
+  // Crosshairs
+  imuCtx.strokeStyle = '#0e2240'; imuCtx.lineWidth = 1;
+  imuCtx.beginPath(); imuCtx.moveTo(cx,0); imuCtx.lineTo(cx,h); imuCtx.stroke();
+  imuCtx.beginPath(); imuCtx.moveTo(0,cy); imuCtx.lineTo(w,cy); imuCtx.stroke();
+
+  // scope circle
+  imuCtx.strokeStyle = '#0e3060'; imuCtx.lineWidth = 1;
+  imuCtx.beginPath(); imuCtx.arc(cx,cy,50,0,Math.PI*2); imuCtx.stroke();
+  imuCtx.beginPath(); imuCtx.arc(cx,cy,25,0,Math.PI*2); imuCtx.stroke();
+
+  // X/Y position dot
+  const dotX = cx + (y / 25) * 50;
+  const dotY = cy - (x / 25) * 50;
+  const grad = imuCtx.createRadialGradient(dotX,dotY,0,dotX,dotY,10);
+  grad.addColorStop(0,'rgba(0,212,255,1)');
+  grad.addColorStop(1,'rgba(0,212,255,0)');
+  imuCtx.fillStyle = grad;
+  imuCtx.beginPath(); imuCtx.arc(dotX,dotY,10,0,Math.PI*2); imuCtx.fill();
+  imuCtx.fillStyle = '#00d4ff';
+  imuCtx.beginPath(); imuCtx.arc(dotX,dotY,3,0,Math.PI*2); imuCtx.fill();
+
+  // Z rotation indicator (arc)
+  const zRad = (z / 20) * Math.PI;
+  imuCtx.strokeStyle = '#aa55ff'; imuCtx.lineWidth = 2;
+  imuCtx.beginPath();
+  imuCtx.arc(cx, cy, 55, -Math.PI/2, -Math.PI/2 + zRad, z < 0);
+  imuCtx.stroke();
+
+  // Labels
+  imuCtx.fillStyle = '#334455'; imuCtx.font = '8px Share Tech Mono';
+  imuCtx.fillText('PITCH/ROLL', cx-24, cy-57);
+}
+
+// ── OLED update ──
+function updateOLED(oled) {
+  if (!oled) return;
+  const el = document.getElementById('oled');
+  el.innerHTML = Object.values(oled).map((line, i) =>
+    `<div class="oled-line${i===0?' active':''}">${line}</div>`
+  ).join('');
+}
+
+// ── Sensor cards ──
+function updateCard(scId, barId, stId, val, min, max, thr, isLow, thrLbl) {
+  const sc  = document.getElementById(scId);
+  const bar = document.getElementById(barId);
+  const st  = document.getElementById(stId);
+  const pct = Math.max(0, Math.min(100, ((val-min)/(max-min))*100));
+  bar.style.width = pct + '%';
+  const bad = isLow ? val < thr : val > thr;
+  sc.classList.toggle('alerted', bad);
+  st.textContent = bad ? (isLow ? '⚠ BLOCKED' : '⚠ ALERT') : 'NORMAL';
+  st.className   = 'sc-st' + (bad ? ' bad' : '');
+  if (thrLbl) document.getElementById(thrLbl).textContent = (isLow ? 'Min: ' : 'Limit: ') + thr + (isLow ? ' %' : '');
+}
+
+// ── LED bulb ──
+function updateBulb(pct) {
+  const a = pct / 100;
+  const el = document.getElementById('led-bulb');
+  el.style.opacity    = 0.05 + 0.95 * a;
+  el.style.boxShadow  = `0 0 ${8+50*a}px rgba(255,170,0,${0.3+0.6*a}), 0 0 ${4+20*a}px #ffaa00`;
+}
+
+// ── Alerts ──
+let prevAlarmState = false;
+function updateAlerts(alerts, active, critical) {
+  const list  = document.getElementById('alert-list');
+  const count = document.getElementById('alarm-count');
+
+  if (!alerts || alerts.length === 0) {
+    list.innerHTML = '<div class="no-alert">✓ All systems nominal — No active alerts</div>';
+    count.textContent = '';
+  } else {
+    count.textContent = `[${alerts.length}]`;
+    list.innerHTML = alerts.map(a =>
+      `<div class="aitem ${a.severity}">
+        <div class="aitem-type">${a.type.replace(/_/g,' ')}</div>
+        <div>${a.message}</div>
+      </div>`
+    ).join('');
+  }
+
+  // Browser push notification on new alarm
+  if (active && !prevAlarmState && notifGranted) {
+    const titles = alerts.map(a => a.type.replace(/_/g,' ')).join(', ');
+    new Notification('EndoSim Pro — ALARM', {
+      body: titles,
+      icon: '🔬',
+      tag:  'endosim-alarm',
+    });
+  }
+  prevAlarmState = active;
+
+  document.getElementById('crit-overlay').classList.toggle('on', critical);
+}
+
+// ── AI Panel ──
+function updateAI(ai) {
+  if (!ai) return;
+  const tMap = { rising:'↑ RISING', falling:'↓ FALLING', stable:'● STABLE' };
+  const cMap = { rising:'rising', falling:'falling', stable:'stable' };
+  ['temp','pres','flow','light'].forEach(k => {
+    const srcKey = { temp:'temperature', pres:'pressure', flow:'flow', light:'light' }[k];
+    const val = ai.trends?.[srcKey] || 'stable';
+    const el  = document.getElementById(`ai-t-${k}`);
+    if (el) { el.textContent = tMap[val] || val; el.className = `trend-val ${cMap[val]}`; }
+  });
+
+  ['temp','pres','flow'].forEach(k => {
+    const srcKey = { temp:'temperature', pres:'pressure', flow:'flow' }[k];
+    const pred   = ai.predictions?.[srcKey];
+    const el     = document.getElementById(`ai-p-${k}`);
+    if (!el) return;
+    if (pred?.predicted_breach) {
+      el.textContent  = `⚠ ~${pred.eta_steps}s`;
+      el.style.color  = 'var(--red)';
+    } else {
+      el.textContent  = '✓ OK';
+      el.style.color  = 'var(--green)';
+    }
+  });
+
+  const pat = ai.pattern || 'normal';
+  const msg = ai.pattern_message || '✓ Normal — All parameters stable';
+  const patEl = document.getElementById('ai-pattern');
+  patEl.className = `ai-pattern ${pat}`;
+  patEl.textContent = msg || (pat === 'normal' ? '✓ Normal — All parameters stable' : pat);
+}
+
+// ── Alarm log ──
+function updateAlarmLog(log) {
+  const el = document.getElementById('alog');
+  if (!log || log.length === 0) {
+    el.innerHTML = '<div class="alog-empty">No alarms recorded yet.</div>';
+    return;
+  }
+  el.innerHTML = log.map(item =>
+    `<div class="alog-item"><div class="alog-time">${item.time}</div><div style="color:var(--t3)">${item.mode.toUpperCase()}</div><div style="color:var(--red)">${item.types?.join(' · ')}</div></div>`
+  ).join('');
+}
+
+// ── Hardware indicators ──
+function updateIndicators(data) {
+  const hasTemp  = data.alerts?.some(a => a.type === 'HIGH_TEMP');
+  const hasPres  = data.alerts?.some(a => a.type === 'HIGH_PRESSURE');
+  const hasFlow  = data.alerts?.some(a => a.type === 'FLOW_BLOCKAGE');
+  const critical = data.critical;
+  const alarm    = data.alarm_active;
+
+  document.getElementById('ind-temp').className = 'indic-dot' + (hasTemp  ? ' on-r' : '');
+  document.getElementById('ind-pres').className = 'indic-dot' + (hasPres  ? ' on-y' : '');
+  document.getElementById('ind-flow').className = 'indic-dot' + (hasFlow  ? ' on-b' : '');
+  document.getElementById('ind-crit').className = 'indic-dot' + (critical ? ' on-r' : '');
+  document.getElementById('ind-led').className  = 'indic-dot on-b';
+
+  const buz   = document.getElementById('buz-icon');
+  const buztx = document.getElementById('buz-text');
+  if (alarm) {
+    buz.classList.add('active');
+    buztx.textContent = critical ? 'CRITICAL ALARM' : 'ALARM ACTIVE';
+    buztx.className   = 'buzzer-text active';
+  } else {
+    buz.classList.remove('active');
+    buztx.textContent = 'STANDBY';
+    buztx.className   = 'buzzer-text';
+  }
+}
+
+// ── Emergency auto actions ──
+function updateAutoActions(actions) {
+  const panel = document.getElementById('auto-actions-panel');
+  const list  = document.getElementById('auto-actions-list');
+  if (!actions || actions.length === 0) { panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  list.innerHTML = actions.map(a => `▶ ${a}`).join('<br>');
+}
+
+// ── Main fetch ──
+let statsFetchCount = 0;
+async function fetchData() {
+  try {
+    const res  = await fetch(`${API}/data`);
+    const data = await res.json();
+    lastData   = data;
+    reads++;
+
+    const mode = data.mode || 'diagnostic';
+    const thr  = { diagnostic:{t:39.5,p:120,f:30}, therapeutic:{t:38.5,p:100,f:40}, emergency:{t:37.5,p:90,f:50} }[mode];
+
+    // Sensor cards
+    document.getElementById('v-temp').innerHTML  = `${data.temperature}<span>°C</span>`;
+    document.getElementById('v-pres').innerHTML  = `${data.pressure}<span>mmHg</span>`;
+    document.getElementById('v-flow').innerHTML  = `${data.flow}<span>%</span>`;
+    document.getElementById('v-light').innerHTML = `${data.light}<span>%</span>`;
+
+    updateCard('sc-temp', 'b-temp', 'st-temp', data.temperature, 34, 43,   thr.t, false, 'f-temp-thr');
+    updateCard('sc-pres', 'b-pres', 'st-pres', data.pressure,    0,  160,  thr.p, false, 'f-pres-thr');
+    updateCard('sc-flow', 'b-flow', 'st-flow', data.flow,        0,  100,  thr.f, true,  'f-flow-thr');
+    document.getElementById('b-light').style.width = data.light + '%';
+    document.getElementById('f-light-sp').textContent = `SP: ${data.led_setpoint}%`;
+    document.getElementById('f-led-act').textContent  = `LED: ${data.led_actual?.toFixed(1)}%`;
+
+    // LED panel
+    const err = (data.led_setpoint - data.light).toFixed(1);
+    document.getElementById('led-light-fb').textContent = `${data.light?.toFixed(1)} %`;
+    document.getElementById('led-actual').textContent   = `${data.led_actual?.toFixed(1)} %`;
+    document.getElementById('led-error').textContent    = `${err} %`;
+    updateBulb(data.led_actual);
+
+    // IMU
+    const imu = data.imu || {x:0,y:0,z:0};
+    document.getElementById('imu-x').textContent = `${imu.x}°`;
+    document.getElementById('imu-y').textContent = `${imu.y}°`;
+    document.getElementById('imu-z').textContent = `${imu.z}°`;
+    drawIMU(imu.x, imu.y, imu.z);
+
+    // OLED
+    updateOLED(data.oled);
+
+    // Camera HUD
+    document.getElementById('cam-hud').textContent = `MODE:${mode.toUpperCase().slice(0,4)} | LED:${data.led_actual?.toFixed(0)}% | T:${data.temperature}°C`;
+
+    // Charts
+    pushAll(data.timestamp, data);
+
+    // Alerts
+    updateAlerts(data.alerts, data.alarm_active, data.critical);
+    if (data.alarm_active) alarms++;
+    document.getElementById('ss-alarms').textContent = alarms;
+    document.getElementById('ss-alarms').className   = 'sv ' + (alarms > 0 ? 'w' : 'g');
+
+    // Hardware indicators
+    updateIndicators(data);
+
+    // Auto actions
+    updateAutoActions(data.alerts?.filter(a=>a.type==='AUTO_ACTION').map(a=>a.message.replace('Emergency auto-actions: ','')));
+
+    // AI
+    updateAI(data.ai);
+
+    // Stats
+    document.getElementById('ss-mode').textContent = mode.toUpperCase();
+    document.getElementById('ss-reads').textContent = reads;
+    document.getElementById('ss-led').textContent   = `${data.led_actual?.toFixed(1)} %`;
+    document.getElementById('ss-ts').textContent    = data.timestamp?.slice(11,19) || '--';
+
+    // Connection
+    document.querySelector('.conn-dot').style.background = 'var(--green)';
+    document.getElementById('conn-lbl').textContent = 'CONNECTED';
+
+    // Alarm log (every 5 reads)
+    if (reads % 5 === 0) fetchStats();
+
+  } catch(e) {
+    document.querySelector('.conn-dot').style.background = 'var(--red)';
+    document.getElementById('conn-lbl').textContent = 'OFFLINE – start backend';
+  }
+}
+
+async function fetchStats() {
+  try {
+    const res  = await fetch(`${API}/stats`);
+    const data = await res.json();
+    updateAlarmLog(data.alarm_log);
+  } catch(e) {}
+}
+
+// ── LED control ──
+function ledChanged(val) {
+  ledSP = parseFloat(val);
+  document.getElementById('led-sp').textContent = Math.round(ledSP);
+  document.getElementById('led-range').style.setProperty('--p', val + '%');
+  fetch(`${API}/led`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ brightness: ledSP })
+  }).catch(()=>{});
+}
+
+// ── Mode control ──
+function setMode(mode) {
+  const pills = { diagnostic:'mpill-diag', therapeutic:'mpill-ther', emergency:'mpill-emer' };
+  const cls   = { diagnostic:'active-diag', therapeutic:'active-ther', emergency:'active-emer' };
+  Object.keys(pills).forEach(m => {
+    const el = document.getElementById(pills[m]);
+    el.classList.remove('active-diag','active-ther','active-emer');
+    if (m === mode) el.classList.add(cls[m]);
+  });
+  // Update LED slider default
+  const ledDefaults = { diagnostic:60, therapeutic:80, emergency:100 };
+  const newLed = ledDefaults[mode];
+  document.getElementById('led-range').value = newLed;
+  ledChanged(newLed);
+
+  fetch(`${API}/mode`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ mode })
+  }).catch(()=>{});
+}
+
+// ── Blockage ──
+function toggleBlockage() {
+  blockageOn = !blockageOn;
+  document.getElementById('blk-toggle').classList.toggle('on', blockageOn);
+  document.getElementById('blk-status').textContent = blockageOn ? 'BLOCKED' : 'CLEAR';
+  document.getElementById('blk-status').style.color = blockageOn ? 'var(--red)' : 'var(--green)';
+  document.getElementById('f-flow-blk').textContent = `Blockage: ${blockageOn ? 'ON' : 'OFF'}`;
+  fetch(`${API}/blockage`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ blocked: blockageOn })
+  }).catch(()=>{});
+}
+
+// ── Push Notifications ──
+async function requestNotifPerm() {
+  if (!('Notification' in window)) return;
+  const perm = await Notification.requestPermission();
+  notifGranted = perm === 'granted';
+  const btn = document.getElementById('notif-btn');
+  btn.textContent = notifGranted ? '🔔 ENABLED' : '🔕 BLOCKED';
+  btn.className   = 'notif-btn' + (notifGranted ? ' granted' : '');
+}
+
+// ── Clock + Uptime ──
+function tick() {
+  document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8);
+  const e = Math.floor((Date.now()-start)/1000);
+  const m = String(Math.floor(e/60)).padStart(2,'0');
+  const s = String(e%60).padStart(2,'0');
+  document.getElementById('ss-uptime').textContent = `${m}:${s}`;
+}
+
+// ── Camera ──
+async function startCamera() {
+  const vid = document.getElementById('cam-vid');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ width:640, height:400 } });
+    vid.srcObject = stream;
+  } catch(e) {
+    vid.style.display = 'none';
+    document.getElementById('cam-no').style.display = 'none';
+    startSimCam();
+  }
+}
+
+function startSimCam() {
+  const c   = document.getElementById('cam-sim');
+  const vid = document.getElementById('cam-vid');
+  vid.style.display = 'none';
+  c.style.display   = 'block';
+  const ctx = c.getContext('2d');
+  c.width = 400; c.height = 200;
+  let f = 0;
+  function frame() {
+    f++;
+    const t = f * 0.035;
+    // Radial tissue gradient
+    const gr = ctx.createRadialGradient(200,100,5,200,100,180);
+    gr.addColorStop(0,   `hsl(${115+Math.sin(t)*18},38%,${14+Math.sin(t*.7)*3}%)`);
+    gr.addColorStop(0.5, `hsl(${100+Math.cos(t*.5)*12},28%,8%)`);
+    gr.addColorStop(1,   '#000');
+    ctx.fillStyle = gr; ctx.fillRect(0,0,400,200);
+
+    // Vein/tissue details
+    for(let i=0;i<18;i++){
+      const vx = 200+Math.cos(t*.25+i*0.7)*(60+i*3.5);
+      const vy = 100+Math.sin(t*.25+i*0.5)*(35+i*2);
+      ctx.beginPath();
+      ctx.arc(vx, vy, 1.5+Math.random()*3, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(160,60,50,${0.08+Math.random()*.18})`;
+      ctx.fill();
+    }
+    // LED glow from brightness
+    if (lastData) {
+      const ledBr = (lastData.led_actual||60)/100;
+      const lg = ctx.createRadialGradient(200,100,0,200,100,90);
+      lg.addColorStop(0, `rgba(255,255,210,${0.25*ledBr})`);
+      lg.addColorStop(1, 'transparent');
+      ctx.fillStyle = lg; ctx.fillRect(0,0,400,200);
+    }
+    // Scanlines
+    ctx.fillStyle='rgba(0,0,0,.1)';
+    for(let y=0;y<200;y+=2){ ctx.fillRect(0,y,400,1); }
+    // HUD
+    ctx.fillStyle='rgba(0,212,255,.75)'; ctx.font='9px Share Tech Mono';
+    ctx.fillText(`ENDOSCOPE SIMULATION  ${new Date().toTimeString().slice(0,8)}`, 6, 15);
+    const mode = lastData?.mode?.toUpperCase()||'--';
+    const led  = lastData?.led_actual?.toFixed(0)||'--';
+    ctx.fillText(`MODE:${mode}  LED:${led}%  MJPEG STREAM`, 6, 194);
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+// ── Init ──
+fetchData();
+setInterval(fetchData, 1000);
+setInterval(tick, 1000);
+tick();
+startCamera();
+drawIMU(0,0,0);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// AI POLYP DETECTION — FULL UPGRADED SYSTEM
+// Includes: detection, bounding box, severity, emergency banner, audio alarm
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── Emergency alarm state ─────────────────────────────────────────────────────
+let _alarmMuted    = false;
+let _alarmPlaying  = false;
+let _alarmNodes    = [];   // Web Audio API nodes to stop on mute
+let _audioCtx      = null; // shared AudioContext (created on first use)
+
+// Severity config: colour class + label
+const SEV_CONFIG = {
+  none:   { cls: 'sev-none',   label: 'NO DETECTION' },
+  low:    { cls: 'sev-low',    label: 'LOW' },
+  medium: { cls: 'sev-medium', label: 'MEDIUM' },
+  high:   { cls: 'sev-high',   label: 'HIGH' },
+};
+
+// ── Emergency alarm (Web Audio API — no external file needed) ─────────────────
+function _getAudioCtx() {
+  if (!_audioCtx) {
+    try { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch (e) { console.warn('[ALARM] Web Audio API not available:', e); }
+  }
+  return _audioCtx;
+}
+
+function _playSynthAlarm() {
+  const ctx = _getAudioCtx();
+  if (!ctx) return;
+
+  // 3 short beeps at 880Hz, 50ms gap between
+  const beepDurations = [0.25, 0.25, 0.4];
+  const beepGaps      = [0.05, 0.05, 0];
+  let t = ctx.currentTime + 0.05;
+
+  _alarmNodes = [];
+
+  beepDurations.forEach((dur, i) => {
+    const osc  = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type      = 'sine';
+    osc.frequency.setValueAtTime(880, t);
+    osc.frequency.linearRampToValueAtTime(660, t + dur);
+
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.55, t + 0.02);
+    gain.gain.setValueAtTime(0.55, t + dur - 0.03);
+    gain.gain.linearRampToValueAtTime(0, t + dur);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+
+    _alarmNodes.push(osc, gain);
+    t += dur + beepGaps[i];
+  });
+}
+
+function playEmergencyAlarm() {
+  if (_alarmMuted || _alarmPlaying) return;
+  _alarmPlaying = true;
+
+  // Try external MP3 first (place emergency.mp3 in frontend/ folder)
+  const audio = document.getElementById('ai-alarm-audio');
+  if (audio) {
+    audio.currentTime = 0;
+    audio.play().catch(() => _playSynthAlarm()); // fall back to synth if file missing
+  } else {
+    _playSynthAlarm();
+  }
+
+  // Auto-reset flag after alarm completes (~1.5 s)
+  setTimeout(() => { _alarmPlaying = false; }, 1500);
+}
+
+function stopAlarm() {
+  _alarmNodes.forEach(n => { try { n.disconnect(); } catch(_) {} });
+  _alarmNodes = [];
+  _alarmPlaying = false;
+  const audio = document.getElementById('ai-alarm-audio');
+  if (audio) { try { audio.pause(); audio.currentTime = 0; } catch(_) {} }
+}
+
+function toggleMuteAlarm() {
+  _alarmMuted = !_alarmMuted;
+  const btn = document.getElementById('ai-mute-btn');
+  if (_alarmMuted) {
+    stopAlarm();
+    btn.textContent = '🔔 UNMUTE ALARM';
+    btn.classList.add('muted');
+  } else {
+    btn.textContent = '🔇 MUTE ALARM';
+    btn.classList.remove('muted');
+  }
+}
+
+// ── File picker ───────────────────────────────────────────────────────────────
+(function () {
+  const fileInput  = document.getElementById('ai-file-input');
+  const fileLabel  = document.getElementById('ai-file-label');
+  const analyzeBtn = document.getElementById('ai-analyze-btn');
+  const statusMsg  = document.getElementById('ai-status-msg');
+  const resultBar  = document.getElementById('ai-result-bar');
+
+  fileInput.addEventListener('change', function () {
+    if (!this.files || !this.files[0]) return;
+    const f = this.files[0];
+
+    // Local preview immediately (no backend call yet)
+    const reader = new FileReader();
+    reader.onload = e => {
+      document.getElementById('ai-orig-slot').innerHTML =
+        `<img src="${e.target.result}" alt="original">`;
+    };
+    reader.readAsDataURL(f);
+
+    // Reset result area
+    document.getElementById('ai-overlay-slot').innerHTML =
+      '<div class="ai-slot-empty">Overlay + bbox<br>will appear here</div>';
+    document.getElementById('ai-mask-slot').innerHTML =
+      '<div class="ai-slot-empty">Segmentation mask<br>will appear here</div>';
+    document.getElementById('ai-emergency-banner').classList.remove('on');
+    document.getElementById('ai-mute-btn').style.display = 'none';
+    resultBar.style.display = 'none';
+
+    const shortName = f.name.length > 20 ? f.name.slice(0, 17) + '...' : f.name;
+    fileLabel.innerHTML =
+      `<span style="font-size:20px">📁</span>${shortName}<br><span style="color:var(--cyan)">READY</span>`;
+    fileLabel.classList.add('has-file');
+    analyzeBtn.disabled   = false;
+    statusMsg.textContent = `Selected: ${f.name}`;
+    statusMsg.style.color = 'var(--t3)';
+  });
+})();
+
+// ── Main predict function ─────────────────────────────────────────────────────
+async function runPolypAI() {
+  const fileInput  = document.getElementById('ai-file-input');
+  const analyzeBtn = document.getElementById('ai-analyze-btn');
+  const loadingEl  = document.getElementById('ai-loading');
+  const statusMsg  = document.getElementById('ai-status-msg');
+  const resultBar  = document.getElementById('ai-result-bar');
+  const muteBtn    = document.getElementById('ai-mute-btn');
+  const banner     = document.getElementById('ai-emergency-banner');
+
+  if (!fileInput.files || !fileInput.files[0]) {
+    statusMsg.textContent = 'No file selected.';
+    return;
+  }
+
+  // Loading state
+  analyzeBtn.disabled     = true;
+  loadingEl.style.display = 'flex';
+  statusMsg.textContent   = 'Sending to backend...';
+  statusMsg.style.color   = 'var(--t2)';
+  resultBar.style.display = 'none';
+  banner.classList.remove('on');
+  muteBtn.style.display   = 'none';
+
+  try {
+    const formData = new FormData();
+    formData.append('image', fileInput.files[0]);
+
+    const res  = await fetch(`${API}/ai/predict`, { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (!data.success) {
+      statusMsg.textContent = `\u26A0 ${data.error || 'Unknown backend error'}`;
+      statusMsg.style.color = 'var(--red)';
+      return;
+    }
+
+    // ── Render images ──────────────────────────────────────────────────────
+    document.getElementById('ai-overlay-slot').innerHTML =
+      `<img src="data:image/png;base64,${data.overlay_base64}" alt="overlay+bbox">`;
+    document.getElementById('ai-mask-slot').innerHTML =
+      `<img src="data:image/png;base64,${data.mask_base64}" alt="mask">`;
+
+    // ── Confidence + detection label ───────────────────────────────────────
+    const detected = data.polyp_detected;
+    const confPct  = (data.confidence * 100).toFixed(2);
+    const dotClr   = detected ? 'var(--red)'   : 'var(--green)';
+    const lblClr   = detected ? 'var(--red)'   : 'var(--green)';
+    const glowClr  = detected ? 'rgba(255,34,68,.5)' : 'rgba(0,255,153,.5)';
+
+    document.getElementById('ai-det-dot').style.cssText =
+      `background:${dotClr}; box-shadow:0 0 10px ${glowClr}`;
+    document.getElementById('ai-det-label').textContent =
+      detected ? '\u26A0 POLYP DETECTED' : '\u2713 NO POLYP DETECTED';
+    document.getElementById('ai-det-label').style.color = lblClr;
+
+    document.getElementById('ai-conf-bar').style.width      = confPct + '%';
+    document.getElementById('ai-conf-bar').style.background = dotClr;
+    document.getElementById('ai-conf-pct').textContent      = confPct + '%';
+    document.getElementById('ai-conf-pct').style.color      = lblClr;
+
+    // ── Severity badge ─────────────────────────────────────────────────────
+    const sev    = data.severity || 'none';
+    const sevCfg = SEV_CONFIG[sev] || SEV_CONFIG.none;
+    const sevEl  = document.getElementById('ai-sev-badge');
+    sevEl.className = `sev-badge ${sevCfg.cls}`;
+    document.getElementById('ai-sev-text').textContent = sevCfg.label;
+
+    // ── Bounding box info text ─────────────────────────────────────────────
+    const bboxEl = document.getElementById('ai-bbox-info');
+    if (data.bbox) {
+      const [x0, y0, x1, y1] = data.bbox;
+      bboxEl.textContent = `BBOX [${x0},${y0}]→[${x1},${y1}] (256px space)`;
+    } else {
+      bboxEl.textContent = '';
+    }
+
+    // ── Result message ─────────────────────────────────────────────────────
+    document.getElementById('ai-result-msg').textContent = detected
+      ? `Polyp segmented — mean conf ${confPct}% — severity: ${sev.toUpperCase()}`
+      : `No polyp region found (max prob ${confPct}%)`;
+
+    resultBar.style.display = 'flex';
+    statusMsg.textContent   = 'Analysis complete.';
+    statusMsg.style.color   = 'var(--t3)';
+
+    // ── Emergency banner + sound ───────────────────────────────────────────
+    if (data.emergency) {
+      banner.classList.add('on');
+      muteBtn.style.display = 'block';
+      _alarmMuted = false;
+      muteBtn.textContent = '🔇 MUTE ALARM';
+      muteBtn.classList.remove('muted');
+      playEmergencyAlarm();
+    } else {
+      banner.classList.remove('on');
+      muteBtn.style.display = 'none';
+      stopAlarm();
+    }
+
+  } catch (err) {
+    statusMsg.textContent = `Request failed: ${err.message}`;
+    statusMsg.style.color = 'var(--red)';
+  } finally {
+    analyzeBtn.disabled     = false;
+    loadingEl.style.display = 'none';
+  }
+}
+</script>
+</body>
+</html>

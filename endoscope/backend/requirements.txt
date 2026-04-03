@@ -1,0 +1,14 @@
+# ── Web framework ──────────────────────────────────────────────────────────
+flask>=2.3.0
+flask-cors>=4.0.0
+
+# ── AI / ML ────────────────────────────────────────────────────────────────
+# REQUIRES Python 3.9–3.12.  Python 3.14 has NO tensorflow wheels.
+# Use the venv312 environment (Python 3.12) created by this project.
+tensorflow==2.21.0
+tf-keras==2.21.0          # legacy Keras 2 shim — required by segmentation-models
+segmentation-models==1.0.1
+
+# ── Image processing ────────────────────────────────────────────────────────
+opencv-python-headless>=4.8.0   # headless = no GUI dependency, correct for servers
+numpy>=1.24.0
