@@ -1,42 +1,61 @@
-# Smart Endoscope Simulation Platform
+# Smart Endoscope Simulation and AI Polyp Segmentation
 
-A full-stack interactive medical simulation dashboard that showcases real-time monitoring, alarm intelligence, and AI-assisted polyp segmentation in a single portfolio-ready project.
+Production-minded portfolio project that combines a real-time monitoring dashboard, a Flask backend, and an AI-assisted polyp segmentation workflow.
 
-This repository is structured and documented for public review by recruiters, professors, and collaborators.
+This repository is prepared for public review and collaboration with a clear code structure, documented training-to-inference path, and deployment-ready defaults.
 
-## Why This Project Exists
+## Problem and Purpose
 
-This project demonstrates the ability to design and ship a complete, production-minded software system:
+Endoscopy systems need reliable monitoring and rapid decision support. This project simulates a smart endoscope environment where sensor telemetry, operating modes, alarm logic, and image-based AI analysis are integrated into one cohesive application.
 
-- Real-time simulation pipeline (sensor generation, state management, history)
-- Responsive frontend UI with live charts and alert handling
-- REST API backend with multiple operational modes
-- AI image inference endpoint with confidence, severity, and emergency logic
-- Repository hygiene and deployment readiness for public publishing
+The goal is to demonstrate full-stack engineering capability across:
 
-## Core Features
+- frontend system design and real-time UX
+- backend API design and stateful simulation logic
+- model training and export workflow
+- repository architecture and maintainability for public sharing
 
-- Multi-sensor simulation: temperature, pressure, flow, light, IMU
-- Three clinical operation modes: diagnostic, therapeutic, emergency
-- Closed-loop LED control behavior
-- Live alarm evaluation (warning/danger/critical)
-- AI trend/prediction analysis over rolling sensor history
-- Polyp segmentation endpoint with:
-  - Binary mask output
-  - Overlay image output
-  - Bounding box extraction
-  - Severity classification and emergency flag
-- Session statistics and CSV logging
-- Single-page dashboard with camera/simulated stream and analytics views
+## Main Features
+
+- Real-time sensor simulation for temperature, pressure, flow, light, and IMU
+- Three operating modes: diagnostic, therapeutic, emergency
+- Rule-based alarm engine with critical-condition handling
+- AI trend and predictive analysis over time-series telemetry
+- AI image segmentation endpoint for polyp detection
+- Segmentation response includes confidence, mask, overlay, and bounding box
+- Frontend dashboard with live charts, status panels, and alert visualization
+- Training notebook retained as a first-class technical artifact
 
 ## Tech Stack
 
+- Frontend: HTML, CSS, Vanilla JavaScript, Chart.js
 - Backend: Python, Flask, Flask-CORS
 - AI/ML: TensorFlow, segmentation-models, OpenCV, NumPy
-- Frontend: HTML, CSS, vanilla JavaScript, Chart.js
-- Deployment support: Gunicorn, Render (`render.yaml`, `Procfile`)
+- Deployment: Gunicorn, Render (Procfile and render.yaml)
 
-## Project Structure
+## Architecture Overview
+
+1. Frontend requests live telemetry and control endpoints from the Flask backend.
+2. Backend runs a background sensor simulation loop and exposes REST endpoints.
+3. AI inference endpoint uses backend model-loading utilities for segmentation.
+4. Training notebook documents model development and artifact export process.
+5. Exported model/config artifacts are consumed by backend inference code.
+
+## How Frontend, Backend, Notebook, and Model Fit Together
+
+- Frontend UI: endoscope/frontend/index.html
+- Backend app and routes: endoscope/backend/app.py
+- Model inference module: endoscope/backend/flask_inference.py
+- Model training notebook: notebooks/smart-endoscope-polyp-segmentation-training.ipynb
+
+Workflow:
+
+1. Train and evaluate model in the notebook.
+2. Export model artifacts (model file and config).
+3. Place artifacts in endoscope/backend.
+4. Run backend; frontend consumes /ai/predict and telemetry endpoints.
+
+## Repository Structure
 
 ```text
 .
@@ -46,68 +65,60 @@ This project demonstrates the ability to design and ship a complete, production-
 │  │  ├─ flask_inference.py
 │  │  ├─ config.json
 │  │  ├─ requirements.txt
-│  │  ├─ start.bat
-│  │  └─ (local-only artifacts ignored in git)
+│  │  └─ start.bat
 │  └─ frontend/
 │     └─ index.html
+├─ notebooks/
+│  ├─ smart-endoscope-polyp-segmentation-training.ipynb
+│  └─ README.md
 ├─ docs/
 │  └─ screenshots/
-├─ README.md
-├─ LICENSE
-├─ .gitignore
 ├─ .env.example
-├─ CONTRIBUTING.md
+├─ .gitignore
 ├─ CHANGELOG.md
-├─ requirements.txt
+├─ CONTRIBUTING.md
+├─ LICENSE
 ├─ Procfile
+├─ README.md
 ├─ render.yaml
+├─ requirements.txt
 └─ runtime.txt
 ```
 
-## Installation
+## Setup and Local Run
 
-### 1) Prerequisites
+### Prerequisites
 
-- Python 3.12.x recommended
-- `pip` up to date
+- Python 3.12 recommended
+- pip
 
-### 2) Create and activate a virtual environment
+### Environment Setup
 
 Windows PowerShell:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-### 3) Install dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
-## Run Locally
+### Start Application
 
 ```bash
 python endoscope/backend/app.py
 ```
 
-Open in browser:
+Open:
 
 ```text
 http://localhost:5000
 ```
 
-The Flask server serves the frontend from `endoscope/frontend/index.html`.
+## Build and Production Run
 
-## Build
+There is no separate frontend build step in this version. Frontend assets are served by Flask.
 
-There is no separate frontend build pipeline in this version.
-
-- Frontend is static and served directly by Flask.
-- Backend runs as a standard Python web service.
-
-For production-style serving, use Gunicorn:
+Production-style run:
 
 ```bash
 gunicorn app:app --chdir endoscope/backend
@@ -115,94 +126,91 @@ gunicorn app:app --chdir endoscope/backend
 
 ## Deployment Notes
 
-### Option A: Render (recommended)
+### Render
 
-This repo includes:
+This repository includes:
 
-- `render.yaml`
-- `Procfile`
-- root `requirements.txt`
+- render.yaml
+- Procfile
+- runtime.txt
 
-Render will install dependencies and run:
+Default start command:
 
 ```text
 gunicorn app:app --chdir endoscope/backend
 ```
 
-### Option B: Any Python host
+### Other Platforms
 
-Set environment variables:
+Set environment variables as needed:
 
-- `HOST` (default `0.0.0.0`)
-- `PORT` (default `5000`)
+- HOST (default: 0.0.0.0)
+- PORT (default: 5000)
 
-Then run the same Gunicorn command or `python endoscope/backend/app.py`.
+## Notebook Integration Notes
 
-## AI Model Artifact Policy
+The notebook is intentionally part of the repository for technical transparency.
 
-The trained model file (`polyp_model.keras`) is intentionally excluded from version control because it is very large.
+- Path: notebooks/smart-endoscope-polyp-segmentation-training.ipynb
+- Purpose: shows dataset handling, preprocessing, training, evaluation, threshold tuning, and export logic
+- Relation to backend: exported artifacts are consumed by endoscope/backend/flask_inference.py and served by endoscope/backend/app.py
 
-- Backend still runs without the model.
-- AI endpoint `/ai/predict` returns a graceful error if model is missing.
-- For full AI demo, place your model file at:
+This creates a complete trace from model development to production inference API.
+
+## Model Artifact Handling (Large Files)
+
+The trained model file endoscope/backend/polyp_model.keras is excluded from Git because it is large.
+
+Recommended public GitHub pattern:
+
+1. Keep source code and config in repository.
+2. Store large model artifact in one of:
+   - GitHub Release asset
+   - object storage bucket
+   - Git LFS (if required by your workflow)
+3. Document where to place the file locally:
 
 ```text
 endoscope/backend/polyp_model.keras
 ```
 
+Behavior when model is missing:
+
+- backend starts normally
+- /ai/predict returns a controlled service-unavailable style response
+
 ## Editable Content Map
 
-Use this section to quickly customize portfolio-facing content before sharing.
+Customize these files before publication:
 
-- UI branding and titles:
-  - `endoscope/frontend/index.html`
-- API base behavior:
-  - `endoscope/frontend/index.html` (`API` constant)
-- Simulation thresholds and mode behavior:
-  - `endoscope/backend/app.py` (`MODES` dictionary)
-- AI model config values:
-  - `endoscope/backend/config.json`
-- Backend startup behavior:
-  - `endoscope/backend/app.py` (`HOST`/`PORT` env)
-  - `endoscope/backend/start.bat`
-
-## Personal Data and Public Sharing Checklist
-
-Before publishing publicly:
-
-- Replace author/contact placeholders in this README.
-- Keep virtual environments out of Git (already handled by `.gitignore`).
-- Keep generated logs and local artifacts out of Git (already handled).
-- Keep large model binaries out of Git unless using Git LFS.
-- Review all text labels in frontend for final portfolio tone.
+- UI text and branding: endoscope/frontend/index.html
+- simulation thresholds and mode behavior: endoscope/backend/app.py
+- inference preprocessing and model loading: endoscope/backend/flask_inference.py
+- inference config defaults: endoscope/backend/config.json
+- training and export workflow: notebooks/smart-endoscope-polyp-segmentation-training.ipynb
 
 ## Screenshots
 
-Add screenshots to:
+Place screenshots in docs/screenshots and reference them here.
 
-```text
-docs/screenshots/
-```
+Suggested assets:
 
-Suggested files:
-
-- `dashboard-overview.png`
-- `alerts-panel.png`
-- `ai-polyp-segmentation.png`
-
-Then embed them here for recruiter-friendly visual proof.
+- docs/screenshots/dashboard-overview.png
+- docs/screenshots/alarm-system.png
+- docs/screenshots/ai-polyp-segmentation.png
+- docs/screenshots/training-notebook.png
 
 ## Future Improvements
 
-- Add automated tests for API endpoints and inference responses
-- Add Dockerfile for one-command reproducible deployment
-- Move frontend to modular component structure
-- Add CI pipeline for linting and startup smoke tests
-- Provide optional model download script and checksum verification
+- Add automated tests for API and inference contract
+- Add Docker support for reproducible local and cloud deployment
+- Add CI workflow for lint and startup health checks
+- Add model artifact downloader script and checksum validation
+- Split frontend into modular components for maintainability
 
 ## Author and Contact
 
-Update this section before publishing:
+Update before publishing:
 
 - Name: Your Name
 - Email: your.email@example.com
@@ -211,4 +219,4 @@ Update this section before publishing:
 
 ## License
 
-This project is licensed under the MIT License. See `LICENSE`.
+MIT License. See LICENSE.

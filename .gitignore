@@ -46,3 +46,11 @@ endoscope/backend/polyp_model.keras
 
 # Local environment variables
 .env
+
+# Notebook and experiment artifacts
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+flask_export/
+flask_export.zip
+training_log.csv
+best_polyp_model.keras

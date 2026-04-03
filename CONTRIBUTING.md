@@ -36,3 +36,21 @@ http://localhost:5000
 - [ ] README updated for behavior or setup changes
 - [ ] No large binaries or local artifacts committed
 - [ ] No secrets or machine-specific paths committed
+
+## Notebook Contributions
+
+If you update the training workflow notebook:
+
+- Keep it in `notebooks/smart-endoscope-polyp-segmentation-training.ipynb`
+- Add a short note in `CHANGELOG.md` describing what changed
+- Ensure exported artifact names remain compatible with backend inference expectations
+
+## Model Artifacts
+
+Do not commit large trained model files directly to git history.
+
+Use one of the following instead:
+
+- GitHub Release assets
+- Git LFS
+- external artifact storage
